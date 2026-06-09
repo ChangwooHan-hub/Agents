@@ -1,0 +1,4 @@
+interface:
+  display_name: "Telegram Memo Sheets"
+  short_description: "Maintain the Telegram memo to Google Sheets automation."
+  default_prompt: "Implement or maintain the Telegram memo export workflow using the project scripts and security rules."

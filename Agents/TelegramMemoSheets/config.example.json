@@ -1,0 +1,23 @@
+{
+  "telegram": {
+    "bot_token_env": "TELEGRAM_BOT_TOKEN",
+    "bot_token_file": "secrets/telegram-bot-token.txt",
+    "allowed_chat_ids": [],
+    "poll_timeout_seconds": 20,
+    "offset_path": "data/telegram_offset.txt"
+  },
+  "storage": {
+    "ledger_path": "data/telegram_memos.sqlite3"
+  },
+  "apps_script": {
+    "webhook_url": "https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec",
+    "shared_secret_file": "secrets/apps-script-secret.txt",
+    "sheet_name": "TelegramMemos"
+  },
+  "export": {
+    "timezone": "Asia/Seoul"
+  },
+  "logging": {
+    "log_path": "logs/telegram_memo_sheets.log"
+  }
+}

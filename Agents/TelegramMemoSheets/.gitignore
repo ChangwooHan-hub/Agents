@@ -1,0 +1,11 @@
+config.json
+secrets/
+data/*.sqlite3
+data/*.sqlite3-*
+data/telegram_offset.txt
+logs/
+output/
+apps_script/Code.local.gs
+__pycache__/
+*.pyc
+.pytest_cache/
