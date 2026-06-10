@@ -12,7 +12,7 @@ Use this skill when working inside `TelegramMemoSheets`. The workflow is privacy
 ## Required Checks
 
 - Keep Telegram `chat_id` allowlisting fail-closed. Unknown chats must not be persisted.
-- Keep the export window as the previous Asia/Seoul calendar day: `00:00:00 <= captured_at < next 00:00:00`.
+- Keep the scheduled export window as previous day 12:00 through current day 12:00 Asia/Seoul time.
 - Keep secrets under `secrets/` or environment variables. Never print full bot tokens or Apps Script shared secrets.
 - Run dry-run and tests before live Google Sheets writes when behavior changes.
 - Preserve idempotency by checking stable `record_id` values before append.

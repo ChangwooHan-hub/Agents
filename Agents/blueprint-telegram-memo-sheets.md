@@ -5,10 +5,10 @@
 ## 0. Goals and Deliverables
 
 ### Primary Goal
-Create a safe Codex automation design that captures personal links and memos through a Telegram bot, stores them locally as an auditable source ledger, and exports the previous calendar day's records to Google Sheets once per day at 12:00 Asia/Seoul time.
+Create a safe Codex automation design that captures personal links and memos through a Telegram bot, stores them locally as an auditable source ledger, and exports records from previous day 12:00 through current day 12:00 KST to Google Sheets once per day at 13:00 Asia/Seoul time.
 
 ### Success Definition
-- Every day at 12:00 KST, the workflow exports messages captured from 00:00:00 to 23:59:59 of the previous KST day.
+- Every day at 13:00 KST, the workflow exports messages captured from previous day 12:00:00 inclusive to current day 12:00:00 exclusive.
 - Google Sheets contains one row per unique Telegram memo/link record with stable duplicate prevention.
 - Unknown Telegram users are rejected, credentials are kept outside source control, and failures are logged without exposing full secret values.
 - A manual dry-run can show the exact records that would be exported before writing to Google Sheets.
@@ -28,8 +28,8 @@ The user currently stores useful search links and short notes in KakaoTalk "나�
 Design a single Codex-managed automation that:
 - Receives Telegram bot messages from an allowlisted user.
 - Extracts links and memo text into normalized local records.
-- Runs once daily at 12:00 KST.
-- Selects the previous KST day from 00:00 inclusive to the next day 00:00 exclusive.
+- Runs once daily at 13:00 KST.
+- Selects records from previous day 12:00 inclusive to current day 12:00 exclusive.
 - Appends new rows to Google Sheets through a Google Apps Script Web App webhook.
 
 ### Scope
@@ -44,7 +44,7 @@ Design a single Codex-managed automation that:
 | Bot token | Secret string | Environment variable or `secrets/telegram-bot-token.txt` | Never committed. Redacted in logs. |
 | Apps Script Web App URL | HTTPS URL | `config.json` | Deployed from the target Google Sheet, ending in `/exec`. |
 | Apps Script shared secret | Secret string | `secrets/apps-script-secret.txt` | Must match `SHARED_SECRET` in `apps_script/Code.gs`. |
-| Export schedule | OS scheduler config | Windows Task Scheduler | Daily at 12:00 Asia/Seoul. |
+| Export schedule | OS scheduler config | Windows Task Scheduler | Daily at 13:00 Asia/Seoul. |
 | Local ledger | SQLite or JSONL | `data/telegram_memos.sqlite3` or `data/telegram_memos.jsonl` | Source of truth for export and retry. |
 
 ### Outputs
@@ -57,7 +57,7 @@ Design a single Codex-managed automation that:
 
 ### Constraints
 - Telegram is the new input source; KakaoTalk extraction is deliberately excluded for safety and stability.
-- Date windows use Asia/Seoul calendar days. A 2026-06-09 12:00 run exports 2026-06-08 00:00:00 <= timestamp < 2026-06-09 00:00:00.
+- Date windows use Asia/Seoul time. A 2026-06-10 13:00 run exports 2026-06-09 12:00:00 <= timestamp < 2026-06-10 12:00:00.
 - The bot must reject all non-allowlisted `chat_id` values.
 - Google Sheets writes use an Apps Script Web App deployed from the target spreadsheet.
 - Apps Script shared secret, bot token, local database, and raw message logs are ignored by git.
@@ -69,7 +69,7 @@ Design a single Codex-managed automation that:
 |---|---|
 | Capture bot | Telegram bot that receives the user's links and memos. |
 | Local ledger | Durable local record store containing normalized Telegram messages before export. |
-| Export window | Previous KST day from 00:00 inclusive to next 00:00 exclusive. |
+| Export window | Previous day 12:00 inclusive to current day 12:00 exclusive in KST. |
 | Stable record ID | Deterministic hash generated from Telegram chat ID, message ID, timestamp, and normalized text. |
 | Authorized chat | Telegram `chat_id` explicitly allowed in config. |
 | Apps Script Web App | Google Sheet-bound endpoint that receives POST payloads and appends rows with `SpreadsheetApp`. |
@@ -85,7 +85,7 @@ flowchart TD
     B --> C{"Authorized chat"}
     C -->|"No"| D["Step 02A: Reject and Log"]
     C -->|"Yes"| E["Step 02B: Normalize and Store"]
-    E --> F["Step 03: Build Previous Day Export"]
+    E --> F["Step 03: Build Noon Window Export"]
     F --> G{"Rows found"}
     G -->|"No"| H["Step 04A: Write Empty Manifest"]
     G -->|"Yes"| I["Step 04B: Append to Google Sheets"]
@@ -189,9 +189,9 @@ If storage write fails, log the failure and keep polling stopped or degraded rat
 9) Intermediate Artifact Rule:
 `output/step02B_normalized_record.json`
 
-#### Step 03: Build Previous Day Export
+#### Step 03: Build Noon Window Export
 1) Step Goal:
-At daily 12:00 KST execution, select only records from the previous KST calendar day and prepare spreadsheet rows.
+At daily 13:00 KST execution, select records from previous day 12:00 through current day 12:00 and prepare spreadsheet rows.
 
 2) Input / Output:
 - Input: Local ledger records and scheduler execution timestamp.
@@ -201,13 +201,13 @@ At daily 12:00 KST execution, select only records from the previous KST calendar
 None. Date selection must be deterministic.
 
 4) Code Processing Area:
-Compute previous KST date, query `start <= captured_at_kst < end`, map records to sheet columns, and compare against exported IDs if local export state exists.
+Compute the previous-noon-to-current-noon KST window, query `start <= captured_at_kst < end`, map records to sheet columns, and compare against exported IDs if local export state exists.
 
 5) Success Criteria:
-A run at 2026-06-09 12:00 KST selects records captured from 2026-06-08 00:00:00 through before 2026-06-09 00:00:00 KST only.
+A run at 2026-06-10 13:00 KST selects records captured from 2026-06-09 12:00:00 through before 2026-06-10 12:00:00 KST only.
 
 6) Validation Method:
-Boundary tests for 23:59:59, 00:00:00, daylight-independent KST conversion, empty day, and rerun of the same date.
+Boundary tests for 11:59:59, 12:00:00, daylight-independent KST conversion, empty window, and rerun of the same window.
 
 7) Failure Handling:
 If the ledger is unavailable or corrupted, abort export and write a failure manifest without touching Google Sheets.
@@ -221,7 +221,7 @@ If the ledger is unavailable or corrupted, abort export and write a failure mani
 
 #### Step 04A: Write Empty Manifest
 1) Step Goal:
-Record a successful no-op when the previous day has no messages to export.
+Record a successful no-op when the scheduled noon-to-noon window has no messages to export.
 
 2) Input / Output:
 - Input: Empty row set from Step 03.
@@ -355,7 +355,7 @@ Escalate missing webhook URL, missing shared secret, invalid Apps Script deploym
 - Route implementation work toward a single Codex agent plus deterministic scripts.
 - Require all secrets to live under `secrets/` or environment variables and remain ignored by git.
 - Require authorization checks for Telegram `chat_id` before storing any message content.
-- Require date logic to use Asia/Seoul and previous-day 00:00-to-00:00 windows.
+- Require date logic to use Asia/Seoul and previous-day 12:00-to-current-day 12:00 windows for scheduled exports.
 - Require dry-run support before any Google Sheets write.
 - Keep changes surgical: no KakaoTalk scraping, no UI automation, no unrelated sync destinations.
 
@@ -369,7 +369,7 @@ Escalate missing webhook URL, missing shared secret, invalid Apps Script deploym
 |---|---|---|---|
 | telegram-memo-sheets | skill | Repo-local implementation guidance for this workflow, including setup, schema, security checks, and validation commands. | Used when implementing or maintaining this automation. |
 | `scripts/telegram_ingest.py` | script | Polls or receives Telegram bot updates, checks allowlist, normalizes messages, and stores records. | Runs continuously or on a short recurring schedule. |
-| `scripts/export_previous_day.py` | script | Selects previous-day records and posts them to Apps Script for Google Sheets append. | Runs daily at 12:00 KST. |
+| `scripts/export_previous_day.py` | script | Selects scheduled noon-to-noon records and posts them to Apps Script for Google Sheets append. | Runs daily at 13:00 KST. |
 | `scripts/install_windows_task.ps1` | script | Registers Windows Task Scheduler entries for ingestion and export. | Used during setup or schedule changes. |
 | `scripts/validate_config.py` | script | Checks required secrets, Apps Script Web App URL, sheet name, and authorized chat IDs. | Used before first live run and after config changes. |
 
@@ -388,7 +388,7 @@ Escalate missing webhook URL, missing shared secret, invalid Apps Script deploym
 
 **이 가이드라인이 잘 작동하고 있다면:**
 - Telegram 외 사용자의 메시지가 로컬 원장에 저장되지 않는다.
-- 전날 00:00-24:00 KST 범위가 테스트로 검증된다.
+- 전날 12:00부터 당일 12:00까지의 KST 범위가 테스트로 검증된다.
 - Google Sheets 재실행 시 중복 행이 생성되지 않는다.
 
 ### Skill Creation Rules
@@ -410,7 +410,7 @@ skill-creator가 보장하는 규격:
 | `output/step01_raw_update.json` | JSON | Step 01 | Debug sample of Telegram raw update parsing. |
 | `output/step02A_rejected_update.json` | JSON | Step 02A | Redacted unauthorized chat rejection sample. |
 | `output/step02B_normalized_record.json` | JSON | Step 02B | Normalized authorized message record sample. |
-| `output/step03_daily_preview.csv` | CSV | Step 03 | Dry-run export rows for previous KST day. |
+| `output/step03_daily_preview.csv` | CSV | Step 03 | Dry-run export rows for scheduled noon-to-noon KST window. |
 | `output/step04A_empty_manifest.json` | JSON | Step 04A | Successful no-row export manifest. |
 | `output/step04B_export_manifest.json` | JSON | Step 04B | Google Sheets append manifest. |
 | `output/step05_run_report.md` | Markdown | Step 05 | Human-readable run summary. |

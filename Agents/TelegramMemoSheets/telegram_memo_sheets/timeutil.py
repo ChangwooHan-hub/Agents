@@ -25,3 +25,10 @@ def kst_day_window(target: date) -> tuple[datetime, datetime]:
     start = datetime.combine(target, time.min, tzinfo=KST)
     end = start + timedelta(days=1)
     return start, end
+
+
+def previous_noon_window(now: datetime | None = None) -> tuple[datetime, datetime]:
+    current = now.astimezone(KST) if now else datetime.now(KST)
+    end = datetime.combine(current.date(), time(hour=12), tzinfo=KST)
+    start = end - timedelta(days=1)
+    return start, end

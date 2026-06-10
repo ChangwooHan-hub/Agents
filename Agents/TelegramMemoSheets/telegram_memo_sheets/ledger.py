@@ -107,6 +107,10 @@ class Ledger:
     def query_kst_date(self, target_date: date) -> list[LedgerRow]:
         self.init()
         start, end = kst_day_window(target_date)
+        return self.query_kst_window(start, end)
+
+    def query_kst_window(self, start: datetime, end: datetime) -> list[LedgerRow]:
+        self.init()
         conn = self.connect()
         try:
             rows = conn.execute(

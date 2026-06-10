@@ -1,13 +1,13 @@
 # TelegramMemoSheets
 
-Telegram bot messages are stored in a local SQLite ledger. Every day at noon, the previous Korea Standard Time day is exported to Google Sheets through a Google Apps Script Web App.
+Telegram bot messages are stored in a local SQLite ledger. Every day at 13:00, records from the previous day 12:00 through the current day 12:00 Korea Standard Time are exported to Google Sheets through a Google Apps Script Web App.
 
 This version does not require Google Cloud Console, a service account, or Google API client libraries.
 
 ## Project Layout
 
 - `scripts/telegram_ingest.py`: poll Telegram Bot API, reject unknown chats, and store authorized messages.
-- `scripts/export_previous_day.py`: export the previous KST day to Apps Script.
+- `scripts/export_previous_day.py`: export the scheduled noon-to-noon KST window to Apps Script.
 - `scripts/validate_config.py`: check local config, secrets, and ledger initialization.
 - `scripts/install_windows_task.ps1`: register Windows Task Scheduler jobs.
 - `apps_script/Code.gs`: paste this into the Google Sheet's Apps Script editor.
@@ -107,7 +107,7 @@ python .\scripts\telegram_ingest.py --config .\config.json --once
 
 ## 6. Dry-Run Export
 
-Dry-run writes local preview and manifest files only.
+Dry-run writes local preview and manifest files only. Without `--date`, the export window is previous day 12:00 through current day 12:00 KST.
 
 ```powershell
 python .\scripts\export_previous_day.py --config .\config.json --dry-run
@@ -118,6 +118,8 @@ For a specific date:
 ```powershell
 python .\scripts\export_previous_day.py --config .\config.json --date 2026-06-08 --dry-run
 ```
+
+`--date` keeps the old manual behavior and exports that full KST calendar day.
 
 ## 7. Live Export
 
@@ -131,8 +133,8 @@ Apps Script checks the `record_id` column and skips duplicates.
 
 Defaults:
 
-- Ingest: every 5 minutes
-- Export: every day at 12:00
+- Ingest: every 60 minutes
+- Export: every day at 13:00, covering previous day 12:00 through current day 12:00 KST
 
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\install_windows_task.ps1
@@ -148,5 +150,5 @@ record_id, captured_date, captured_time, type, title_or_summary, url, memo, raw_
 
 - `secrets/`, `data/*.sqlite3`, `logs/`, and `output/` are ignored by git.
 - Unknown Telegram chats are rejected before storage.
-- The export window is the previous KST day: `00:00:00 <= captured_at < next 00:00:00`.
+- The scheduled export window is previous day 12:00 through current day 12:00 KST.
 - The Apps Script Web App is externally callable, so keep the shared secret long and private.

@@ -1,8 +1,8 @@
 param(
     [string]$ProjectDir = (Resolve-Path "$PSScriptRoot\..").Path,
     [string]$PythonExe = "",
-    [string]$ExportTime = "12:00",
-    [int]$IngestIntervalMinutes = 5
+    [string]$ExportTime = "13:00",
+    [int]$IngestIntervalMinutes = 60
 )
 
 $ErrorActionPreference = "Stop"
@@ -67,7 +67,7 @@ Register-ScheduledTask `
     -TaskName "TelegramMemoSheets-ExportPreviousDay" `
     -Action $exportAction `
     -Trigger $exportTrigger `
-    -Description "Export previous KST day's Telegram memos to Google Sheets." `
+    -Description "Export previous noon to current noon KST Telegram memos to Google Sheets." `
     -Force | Out-Null
 
 Write-Host "Registered TelegramMemoSheets-Ingest every $IngestIntervalMinutes minutes."
