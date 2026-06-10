@@ -1,20 +1,48 @@
 param(
     [string]$ProjectDir = (Resolve-Path "$PSScriptRoot\..").Path,
-    [string]$PythonExe = "python",
+    [string]$PythonExe = "",
     [string]$ExportTime = "12:00",
     [int]$IngestIntervalMinutes = 5
 )
 
 $ErrorActionPreference = "Stop"
 
+$ProjectDir = (Resolve-Path $ProjectDir).Path
 $configPath = Join-Path $ProjectDir "config.json"
 if (-not (Test-Path $configPath)) {
     throw "config.json not found at $configPath"
 }
 
+function Resolve-PythonExe {
+    param([string]$RequestedPython)
+
+    if ($RequestedPython) {
+        $resolved = (Get-Command $RequestedPython -ErrorAction Stop).Source
+        return $resolved
+    }
+
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA "Programs\Python\Python311\python.exe"),
+        (Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe")
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path $candidate) {
+            return $candidate
+        }
+    }
+
+    return (Get-Command python -ErrorAction Stop).Source
+}
+
+$PythonExe = Resolve-PythonExe -RequestedPython $PythonExe
+$ingestScript = Join-Path $ProjectDir "scripts\telegram_ingest.py"
+$exportScript = Join-Path $ProjectDir "scripts\export_previous_day.py"
+$ingestArgs = ('"{0}" --config "{1}" --once' -f $ingestScript, $configPath)
+$exportArgs = ('"{0}" --config "{1}"' -f $exportScript, $configPath)
+
 $ingestAction = New-ScheduledTaskAction `
     -Execute $PythonExe `
-    -Argument ".\scripts\telegram_ingest.py --config .\config.json --once" `
+    -Argument $ingestArgs `
     -WorkingDirectory $ProjectDir
 
 $ingestTrigger = New-ScheduledTaskTrigger -Once -At (Get-Date).Date.AddMinutes(1) `
@@ -30,7 +58,7 @@ Register-ScheduledTask `
 
 $exportAction = New-ScheduledTaskAction `
     -Execute $PythonExe `
-    -Argument ".\scripts\export_previous_day.py --config .\config.json" `
+    -Argument $exportArgs `
     -WorkingDirectory $ProjectDir
 
 $exportTrigger = New-ScheduledTaskTrigger -Daily -At $ExportTime
@@ -44,3 +72,4 @@ Register-ScheduledTask `
 
 Write-Host "Registered TelegramMemoSheets-Ingest every $IngestIntervalMinutes minutes."
 Write-Host "Registered TelegramMemoSheets-ExportPreviousDay daily at $ExportTime."
+Write-Host "Python: $PythonExe"
