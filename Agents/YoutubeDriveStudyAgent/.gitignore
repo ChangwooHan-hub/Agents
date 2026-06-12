@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+output/
+output_smoke/
+secrets/
+slide_builder/node_modules/

@@ -1,0 +1,6 @@
+google-api-python-client>=2.170.0
+google-auth>=2.40.0
+requests>=2.32.0
+youtube-transcript-api>=1.2.0
+yt-dlp>=2025.5.22
+faster-whisper>=1.1.0
