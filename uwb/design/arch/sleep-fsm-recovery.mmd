@@ -1,0 +1,13 @@
+---
+title: Recovery FSM
+---
+stateDiagram-v2
+    direction LR
+
+    [*] --> RECOVERY_SESSION_START
+    RECOVERY_SESSION_START --> RECOVERY_WAIT_GATE_OPEN: recovery_session_started
+    RECOVERY_WAIT_GATE_OPEN --> RECOVERY_WAIT_SHUTDOWN: recovery_gate_open_accepted
+    RECOVERY_WAIT_GATE_OPEN --> RECOVERY_RESET_REQUESTED: recovery_gate_timeout
+    RECOVERY_WAIT_SHUTDOWN --> RECOVERY_RESET_REQUESTED: recovery_shutdown_accepted
+    RECOVERY_WAIT_SHUTDOWN --> RECOVERY_RESET_REQUESTED: recovery_shutdown_timeout
+    RECOVERY_RESET_REQUESTED --> [*]: request_reset

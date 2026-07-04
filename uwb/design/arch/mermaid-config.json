@@ -1,0 +1,18 @@
+{
+  "theme": "base",
+  "flowchart": {
+    "curve": "linear"
+  },
+  "themeVariables": {
+    "fontFamily": "Segoe UI, Malgun Gothic, sans-serif",
+    "fontSize": "22px",
+    "primaryColor": "#fff9f2",
+    "primaryTextColor": "#1f2937",
+    "primaryBorderColor": "#7d4e38",
+    "lineColor": "#7d4e38",
+    "clusterBkg": "#f7efe4",
+    "clusterBorder": "#a16b50",
+    "tertiaryColor": "#efe3d2",
+    "background": "#ffffff"
+  }
+}

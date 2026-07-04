@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sleep FSM UML State Diagrams</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f1e7;
+      --paper: #fffdf8;
+      --ink: #1f2937;
+      --accent: #8a5a44;
+      --line: #d8c8b8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, #f7e7d1 0%, transparent 26%),
+        linear-gradient(180deg, #f0eadf 0%, var(--bg) 100%);
+    }
+
+    main {
+      width: 1200px;
+      margin: 0 auto;
+      padding: 40px 48px 56px;
+    }
+
+    header {
+      margin-bottom: 24px;
+      padding: 24px 28px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--paper);
+    }
+
+    h1, h2 {
+      margin: 0 0 12px;
+      color: #3d2a1f;
+    }
+
+    p, li {
+      font-size: 15px;
+      line-height: 1.5;
+      margin: 0;
+    }
+
+    section {
+      margin-top: 20px;
+      padding: 24px 28px;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: var(--paper);
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+
+    .diagram {
+      margin-top: 12px;
+      overflow: hidden;
+    }
+
+    .note-list {
+      margin-top: 10px;
+      padding-left: 18px;
+    }
+
+    .mermaid {
+      display: flex;
+      justify-content: center;
+    }
+
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Sleep FSM UML State Diagrams</h1>
+      <p>Derived from <code>sleep-fsm-unification.md</code>. The diagrams normalize WPC, MF SW, and PSU sleep behavior into one common state machine with a shared recovery flow.</p>
+    </header>
+
+    <section>
+      <h2>Main Sleep FSM</h2>
+      <div class="diagram">
+        <pre class="mermaid">
+stateDiagram-v2
+    [*] --> SLEEP_IDLE
+
+    SLEEP_IDLE --> SLEEP_WAIT_PRECONDITION: sleep_request
+
+    SLEEP_WAIT_PRECONDITION --> SLEEP_REQUEST_FULL_COM: precondition_met\nand use_full_com_request
+    SLEEP_WAIT_PRECONDITION --> SLEEP_REQUEST_NO_COM: precondition_met\nand not use_full_com_request
+    SLEEP_WAIT_PRECONDITION --> SLEEP_ABORT: abort_request
+    SLEEP_WAIT_PRECONDITION --> SLEEP_RECOVERY: precondition_timeout
+    SLEEP_WAIT_PRECONDITION --> SLEEP_WAIT_PRECONDITION: wait precondition / hold timer
+
+    SLEEP_REQUEST_FULL_COM --> SLEEP_REQUEST_NO_COM: full_com_ready
+    SLEEP_REQUEST_FULL_COM --> SLEEP_ABORT: abort_request
+    SLEEP_REQUEST_FULL_COM --> SLEEP_RECOVERY: full_com_timeout
+    SLEEP_REQUEST_FULL_COM --> SLEEP_REQUEST_FULL_COM: request_full_com
+
+    SLEEP_REQUEST_NO_COM --> SLEEP_WAIT_NO_COM: request_no_com
+
+    SLEEP_WAIT_NO_COM --> SLEEP_REQUEST_PLATFORM_SLEEP: no_com_ready\nand use_platform_sleep
+    SLEEP_WAIT_NO_COM --> SLEEP_COMPLETE: no_com_ready\nand not use_platform_sleep
+    SLEEP_WAIT_NO_COM --> SLEEP_ABORT: abort_request
+    SLEEP_WAIT_NO_COM --> SLEEP_RECOVERY: no_com_timeout
+    SLEEP_WAIT_NO_COM --> SLEEP_WAIT_NO_COM: request_no_com
+
+    SLEEP_REQUEST_PLATFORM_SLEEP --> SLEEP_WAIT_PLATFORM_SLEEP: request_platform_sleep
+
+    SLEEP_WAIT_PLATFORM_SLEEP --> SLEEP_COMPLETE: platform_sleep_ready
+    SLEEP_WAIT_PLATFORM_SLEEP --> SLEEP_ABORT: abort_request
+    SLEEP_WAIT_PLATFORM_SLEEP --> SLEEP_RECOVERY: platform_sleep_timeout
+    SLEEP_WAIT_PLATFORM_SLEEP --> SLEEP_WAIT_PLATFORM_SLEEP: request_platform_sleep
+
+    SLEEP_ABORT --> SLEEP_IDLE: sleep_request cleared
+    SLEEP_COMPLETE --> [*]
+
+    state SLEEP_RECOVERY {
+        [*] --> RECOVERY_SESSION_START
+        RECOVERY_SESSION_START --> RECOVERY_WAIT_GATE_OPEN: recovery_session_started
+        RECOVERY_WAIT_GATE_OPEN --> RECOVERY_WAIT_SHUTDOWN: recovery_gate_open_accepted
+        RECOVERY_WAIT_GATE_OPEN --> RECOVERY_RESET_REQUESTED: recovery_gate_timeout
+        RECOVERY_WAIT_SHUTDOWN --> RECOVERY_RESET_REQUESTED: recovery_shutdown_accepted
+        RECOVERY_WAIT_SHUTDOWN --> RECOVERY_RESET_REQUESTED: recovery_shutdown_timeout
+        RECOVERY_RESET_REQUESTED --> [*]: request_reset
+    }
+        </pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>Recovery FSM</h2>
+      <div class="diagram">
+        <pre class="mermaid">
+stateDiagram-v2
+    [*] --> RECOVERY_SESSION_START
+    RECOVERY_SESSION_START --> RECOVERY_WAIT_GATE_OPEN: recovery_session_started
+    RECOVERY_WAIT_GATE_OPEN --> RECOVERY_WAIT_SHUTDOWN: recovery_gate_open_accepted
+    RECOVERY_WAIT_GATE_OPEN --> RECOVERY_RESET_REQUESTED: recovery_gate_timeout
+    RECOVERY_WAIT_SHUTDOWN --> RECOVERY_RESET_REQUESTED: recovery_shutdown_accepted
+    RECOVERY_WAIT_SHUTDOWN --> RECOVERY_RESET_REQUESTED: recovery_shutdown_timeout
+    RECOVERY_RESET_REQUESTED --> [*]: request_reset
+        </pre>
+      </div>
+    </section>
+
+    <section>
+      <h2>Controller Profile Notes</h2>
+      <ul class="note-list">
+        <li>WPC: precondition filtering enabled, FULL_COM path enabled, recovery shared.</li>
+        <li>MF SW: direct NO_COM path, minimal precondition filtering, recovery shared.</li>
+        <li>PSU: precondition filtering enabled, platform sleep path enabled, recovery shared.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "base",
+      securityLevel: "loose",
+      themeVariables: {
+        primaryColor: "#fff7ef",
+        primaryTextColor: "#222222",
+        primaryBorderColor: "#88553e",
+        lineColor: "#88553e",
+        tertiaryColor: "#f0eadf",
+        clusterBkg: "#f9f5ef",
+        clusterBorder: "#b7876e"
+      }
+    });
+  </script>
+</body>
+</html>
